@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToonForge — Transformateur IA</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink:    #07070f;
+  --paper:  #f2ede4;
+  --accent: #ff3200;
+  --gold:   #ffbf00;
+  --sky:    #0e0e1a;
+  --mid:    #181826;
+  --panel:  #1e1e2e;
+  --neon:   #00f5c4;
+  --soft:   rgba(242,237,228,0.06);
+  --border: rgba(242,237,228,0.08);
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--sky);
+  color: var(--paper);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NOISE GRAIN OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 9999; opacity: 0.6;
+}
+
+/* ── RADIAL GLOW ── */
+.bg-glow {
+  position: fixed; pointer-events: none; z-index: 0;
+}
+.bg-glow-1 {
+  top: -30vh; left: -20vw;
+  width: 80vw; height: 80vh;
+  background: radial-gradient(ellipse, rgba(255,50,0,0.07) 0%, transparent 70%);
+}
+.bg-glow-2 {
+  bottom: -20vh; right: -15vw;
+  width: 60vw; height: 60vh;
+  background: radial-gradient(ellipse, rgba(0,245,196,0.05) 0%, transparent 70%);
+}
+
+/* ── LAYOUT ── */
+.wrapper {
+  position: relative; z-index: 1;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 44px 28px 100px;
+}
+
+/* ── HEADER ── */
+header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  margin-bottom: 60px;
+  gap: 20px;
+}
+
+.logo-block {}
+
+.logo {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(56px, 9vw, 96px);
+  line-height: 0.88;
+  letter-spacing: 1px;
+  color: var(--paper);
+}
+
+.logo em {
+  font-style: normal;
+  color: var(--accent);
+  position: relative;
+}
+
+.logo em::after {
+  content: '';
+  position: absolute;
+  bottom: 4px; left: 0; right: 0;
+  height: 4px;
+  background: var(--accent);
+  opacity: 0.4;
+  transform: skewX(-8deg);
+}
+
+.logo-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.version-tag {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: var(--gold);
+  color: var(--ink);
+  transform: rotate(-1.5deg);
+  display: inline-block;
+}
+
+.logo-sub-text {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: rgba(242,237,228,0.35);
+  text-transform: uppercase;
+}
+
+.header-right {
+  text-align: right;
+}
+
+.api-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+}
+
+.status-dot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: rgba(242,237,228,0.4);
+}
+
+.dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: rgba(242,237,228,0.15);
+  flex-shrink: 0;
+}
+
+.dot.active { background: var(--neon); box-shadow: 0 0 6px var(--neon); animation: blink 2s ease-in-out infinite; }
+.dot.warn   { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.dot.error  { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── CARD ── */
+.card {
+  background: var(--mid);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+  position: relative;
+}
+
+.card-rainbow {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--gold) 40%, var(--neon) 100%);
+}
+
+/* ── SECTION ── */
+.section {
+  padding: 40px 44px;
+  border-bottom: 1px solid var(--border);
+}
+
+.section:last-child { border-bottom: none; }
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.section-num {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--neon);
+  opacity: 0.7;
+}
+
+.section-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 20px;
+  letter-spacing: 1px;
+  color: var(--paper);
+}
+
+.section-head::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--border), transparent);
+}
+
+/* ── API KEYS PANEL ── */
+.keys-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.key-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.key-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: rgba(242,237,228,0.5);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.key-label .badge {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+.badge-runway  { background: rgba(255,50,0,0.2);  color: #ff8060; border: 1px solid rgba(255,50,0,0.3); }
+.badge-eleven  { background: rgba(0,245,196,0.15); color: var(--neon); border: 1px solid rgba(0,245,196,0.25); }
+
+.key-input {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  color: var(--paper);
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  width: 100%;
+}
+
+.key-input::placeholder { color: rgba(242,237,228,0.2); }
+
+.key-input:focus {
+  border-color: rgba(242,237,228,0.25);
+  box-shadow: 0 0 0 3px rgba(242,237,228,0.04);
+}
+
+.key-input.valid   { border-color: rgba(0,245,196,0.4); }
+.key-input.invalid { border-color: rgba(255,50,0,0.4); }
+
+/* ── DROP ZONE ── */
+.drop-zone {
+  border: 2px dashed rgba(0,245,196,0.2);
+  border-radius: 14px;
+  padding: 48px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: rgba(0,245,196,0.02);
+  position: relative;
+  overflow: hidden;
+}
+
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: rgba(0,245,196,0.5);
+  background: rgba(0,245,196,0.05);
+}
+
+.drop-zone.has-file {
+  border-color: rgba(255,191,0,0.4);
+  background: rgba(255,191,0,0.03);
+}
+
+.drop-icon {
+  font-size: 48px;
+  display: block;
+  margin-bottom: 14px;
+  animation: floatY 3.5s ease-in-out infinite;
+}
+
+@keyframes floatY {
+  0%,100%{transform:translateY(0)} 50%{transform:translateY(-9px)}
+}
+
+.drop-headline {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 26px;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+
+.drop-sub {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: rgba(242,237,228,0.35);
+  letter-spacing: 1px;
+}
+
+.browse-btn {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 10px 30px;
+  background: var(--accent);
+  color: white;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 15px;
+  letter-spacing: 3px;
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.browse-btn:hover {
+  background: #ff4d1a;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(255,50,0,0.3);
+}
+
+#fileInput { display: none; }
+
+.file-meta {
+  margin-top: 16px;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--gold);
+  letter-spacing: 1px;
+  display: none;
+}
+
+.file-meta.show { display: block; }
+
+.video-preview-box {
+  display: none;
+  margin-top: 20px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255,191,0,0.25);
+  position: relative;
+}
+
+.video-preview-box.show { display: block; }
+
+.video-preview-box video {
+  width: 100%; display: block; max-height: 260px;
+  object-fit: contain; background: #000;
+}
+
+.preview-label {
+  position: absolute; top: 10px; left: 10px;
+  background: var(--gold); color: var(--ink);
+  font-family: 'Space Mono', monospace;
+  font-size: 9px; font-weight: 700;
+  padding: 3px 8px; border-radius: 3px; letter-spacing: 1px;
+}
+
+/* ── STYLE CARDS ── */
+.style-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.style-card {
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 26px 22px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  position: relative;
+  overflow: hidden;
+  background: var(--soft);
+}
+
+.style-card::before {
+  content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s;
+}
+
+.style-card.cinema::before  { background: linear-gradient(135deg, rgba(255,50,0,0.08), rgba(255,191,0,0.06)); }
+.style-card.cartoon::before { background: linear-gradient(135deg, rgba(0,245,196,0.08), rgba(80,80,255,0.05)); }
+
+.style-card:hover { transform: translateY(-4px); border-color: rgba(242,237,228,0.2); }
+.style-card:hover::before { opacity: 1; }
+
+.style-card.selected.cinema  { border-color: var(--accent); box-shadow: 0 0 28px rgba(255,50,0,0.18); }
+.style-card.selected.cartoon { border-color: var(--neon);   box-shadow: 0 0 28px rgba(0,245,196,0.14); }
+.style-card.selected::before { opacity: 1; }
+
+.style-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.style-emoji { font-size: 40px; }
+
+.selected-indicator {
+  width: 22px; height: 22px;
+  border: 2px solid rgba(242,237,228,0.2);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px;
+  transition: all 0.2s;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.selected.cinema  .selected-indicator { background: var(--accent); border-color: var(--accent); }
+.selected.cartoon .selected-indicator { background: var(--neon);   border-color: var(--neon); color: var(--ink); }
+
+.style-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+
+.style-desc {
+  font-size: 12px;
+  color: rgba(242,237,228,0.42);
+  line-height: 1.6;
+}
+
+/* ── VOICE CARDS ── */
+.voice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.voice-card {
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 22px 14px;
+  cursor: pointer;
+  transition: all 0.22s;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  background: var(--soft);
+}
+
+.voice-card::before {
+  content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 0.22s;
+}
+
+.voice-card.dramatic::before { background: radial-gradient(circle at 50% 120%, rgba(170,0,220,0.18), transparent 65%); }
+.voice-card.comic::before    { background: radial-gradient(circle at 50% 120%, rgba(255,191,0,0.18), transparent 65%); }
+.voice-card.romantic::before { background: radial-gradient(circle at 50% 120%, rgba(255,60,140,0.18), transparent 65%); }
+
+.voice-card:hover { transform: translateY(-3px); border-color: rgba(242,237,228,0.2); }
+.voice-card:hover::before { opacity: 1; }
+.voice-card.selected::before { opacity: 1; }
+
+.voice-card.selected.dramatic { border-color: #c000e0; box-shadow: 0 0 22px rgba(170,0,220,0.22); }
+.voice-card.selected.comic    { border-color: var(--gold); box-shadow: 0 0 22px rgba(255,191,0,0.22); }
+.voice-card.selected.romantic { border-color: #ff3c8c; box-shadow: 0 0 22px rgba(255,60,140,0.22); }
+
+.voice-icon  { font-size: 32px; display: block; margin-bottom: 10px; }
+
+.voice-name {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 1px;
+  margin-bottom: 5px;
+  display: block;
+}
+
+.voice-sub {
+  font-size: 10px;
+  font-family: 'Space Mono', monospace;
+  color: rgba(242,237,228,0.35);
+  letter-spacing: 1px;
+  display: block;
+}
+
+/* ── FORMAT BAR ── */
+.format-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding: 14px 18px;
+  background: rgba(0,245,196,0.04);
+  border: 1px solid rgba(0,245,196,0.1);
+  border-radius: 10px;
+}
+
+.fmt-chip {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 5px 13px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.fmt-chip.ratio   { background: rgba(0,245,196,0.12); color: var(--neon); border: 1px solid rgba(0,245,196,0.25); }
+.fmt-chip.codec   { background: rgba(255,191,0,0.12);  color: var(--gold); border: 1px solid rgba(255,191,0,0.25); }
+
+.fmt-text {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: rgba(242,237,228,0.35);
+  letter-spacing: 1px;
+  flex: 1;
+  line-height: 1.7;
+}
+
+/* ── TRANSFORM BUTTON ── */
+.transform-btn {
+  width: 100%;
+  padding: 22px;
+  background: linear-gradient(135deg, #ff3200 0%, #ff6030 100%);
+  color: white;
+  border: none;
+  border-radius: 13px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 24px;
+  letter-spacing: 5px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.transform-btn::before {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%; width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+  transition: left 0.5s;
+}
+
+.transform-btn:hover::before { left: 100%; }
+
+.transform-btn:hover:not(:disabled) {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 50px rgba(255,50,0,0.4);
+}
+
+.transform-btn:disabled {
+  background: rgba(242,237,228,0.08);
+  color: rgba(242,237,228,0.25);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.transform-btn:disabled::before { display: none; }
+
+/* ── PROGRESS ── */
+.progress-wrap { display: none; margin-top: 28px; }
+.progress-wrap.show { display: block; }
+
+.steps-track {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.step-node {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(242,237,228,0.08);
+  position: relative;
+  overflow: hidden;
+  transition: background 0.3s;
+}
+
+.step-node.active { background: rgba(0,245,196,0.3); }
+.step-node.done   { background: var(--neon); }
+
+.step-node.active::after {
+  content: '';
+  position: absolute; top: 0; left: -100%;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+  animation: shimmer 1.2s linear infinite;
+}
+
+@keyframes shimmer { to { left: 200%; } }
+
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.progress-msg {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: rgba(242,237,228,0.55);
+  letter-spacing: 1px;
+}
+
+.progress-pct {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 22px;
+  color: var(--neon);
+  letter-spacing: 2px;
+}
+
+/* ── ERROR BOX ── */
+.error-box {
+  display: none;
+  margin-top: 20px;
+  padding: 16px 20px;
+  background: rgba(255,50,0,0.08);
+  border: 1px solid rgba(255,50,0,0.3);
+  border-radius: 10px;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: #ff8060;
+  letter-spacing: 0.5px;
+  line-height: 1.7;
+}
+
+.error-box.show { display: block; }
+
+/* ── RESULT ── */
+.result-box {
+  display: none;
+  margin-top: 28px;
+  padding: 32px;
+  background: rgba(0,245,196,0.04);
+  border: 1px solid rgba(0,245,196,0.18);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.result-box.show { display: block; }
+
+/* 9:16 phone mockup */
+.phone-mockup {
+  display: inline-block;
+  width: 110px;
+  height: 195px;
+  border: 3px solid var(--neon);
+  border-radius: 18px;
+  overflow: hidden;
+  position: relative;
+  margin-bottom: 20px;
+  animation: glowWave 2.4s ease-in-out infinite;
+  background: #000;
+}
+
+@keyframes glowWave {
+  0%,100%{box-shadow: 0 0 20px rgba(0,245,196,0.18)}
+  50%{box-shadow: 0 0 50px rgba(0,245,196,0.45)}
+}
+
+.phone-inner {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 42px;
+}
+
+.phone-notch {
+  position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+  width: 36px; height: 5px;
+  background: rgba(0,245,196,0.4); border-radius: 3px;
+}
+
+.result-headline {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 28px;
+  letter-spacing: 2px;
+  color: var(--neon);
+  margin-bottom: 6px;
+}
+
+.result-detail {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: rgba(242,237,228,0.45);
+  letter-spacing: 1px;
+  margin-bottom: 24px;
+  line-height: 1.8;
+}
+
+.download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 36px;
+  border: 2px solid var(--neon);
+  color: var(--neon);
+  background: transparent;
+  border-radius: 9px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 3px;
+  cursor: pointer;
+  transition: all 0.22s;
+  text-decoration: none;
+}
+
+.download-btn:hover {
+  background: var(--neon);
+  color: var(--ink);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(0,245,196,0.3);
+}
+
+/* ── PIPELINE VIZ ── */
+.pipeline {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-top: 36px;
+  padding: 24px 28px;
+  background: var(--panel);
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pipe-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 80px;
+}
+
+.pipe-icon {
+  font-size: 22px;
+  width: 46px; height: 46px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border);
+  background: var(--soft);
+  transition: all 0.3s;
+}
+
+.pipe-step.active .pipe-icon, .pipe-step.done .pipe-icon {
+  border-color: var(--neon);
+  background: rgba(0,245,196,0.08);
+  box-shadow: 0 0 14px rgba(0,245,196,0.15);
+}
+
+.pipe-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: rgba(242,237,228,0.4);
+  text-align: center;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.pipe-step.active .pipe-label, .pipe-step.done .pipe-label { color: var(--neon); }
+
+.pipe-arrow {
+  font-size: 14px;
+  color: rgba(242,237,228,0.15);
+  flex-shrink: 0;
+  padding: 0 4px;
+  margin-bottom: 22px;
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 640px) {
+  header { grid-template-columns: 1fr; }
+  .header-right { display: none; }
+  .keys-grid { grid-template-columns: 1fr; }
+  .style-grid { grid-template-columns: 1fr; }
+  .voice-grid { grid-template-columns: 1fr; }
+  .section { padding: 28px 20px; }
+  .pipeline { padding: 16px; gap: 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-glow bg-glow-1"></div>
+<div class="bg-glow bg-glow-2"></div>
+
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-block">
+      <div class="logo">Toon<em>Forge</em></div>
+      <div class="logo-sub">
+        <span class="version-tag">v1.0</span>
+        <span class="logo-sub-text">Transformateur Vidéo → Dessin Animé IA</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="api-status" id="apiStatus">
+        <div class="status-dot"><span class="dot" id="dotRunway"></span> RUNWAYML GEN-3</div>
+        <div class="status-dot"><span class="dot" id="dotEleven"></span> ELEVENLABS</div>
+        <div class="status-dot"><span class="dot" id="dotFfmpeg"></span> FFMPEG 9:16</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="card-rainbow"></div>
+
+    <!-- ── SECTION 0 : CLÉS API ── -->
+    <div class="section">
+      <div class="section-head">
+        <span class="section-num">00</span>
+        <span class="section-title">Clés API</span>
+      </div>
+
+      <div class="keys-grid">
+        <div class="key-field">
+          <label class="key-label">
+            <span class="badge badge-runway">RUNWAY</span>
+            RunwayML Gen-3 API Key
+          </label>
+          <input class="key-input" id="runwayKey" type="password"
+            placeholder="rw_xxxxxxxxxxxxxxxxxxxx"
+            oninput="onKeyInput(this,'dotRunway')" autocomplete="off">
+        </div>
+        <div class="key-field">
+          <label class="key-label">
+            <span class="badge badge-eleven">ELEVEN</span>
+            ElevenLabs API Key
+          </label>
+          <input class="key-input" id="elevenKey" type="password"
+            placeholder="sk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            oninput="onKeyInput(this,'dotEleven')" autocomplete="off">
+        </div>
+      </div>
+
+      <p style="margin-top:14px; font-family:'Space Mono',monospace; font-size:10px; color:rgba(242,237,228,0.25); letter-spacing:1px; line-height:1.8;">
+        ⚙ Les clés sont envoyées à votre backend local (<code style="color:rgba(0,245,196,0.6)">votre serveur</code> — jamais stockées en clair.<br>
+        FFmpeg est géré côté serveur automatiquement.
+      </p>
+    </div>
+
+    <!-- ── SECTION 1 : VIDÉO ── -->
+    <div class="section">
+      <div class="section-head">
+        <span class="section-num">01</span>
+        <span class="section-title">Importer la vidéo</span>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <span class="drop-icon" id="dropIcon">🎬</span>
+        <div class="drop-headline" id="dropHeadline">Déposez votre vidéo ici</div>
+        <p class="drop-sub" id="dropSub">MP4 · MOV · AVI · WEBM — max 500 MB</p>
+        <button class="browse-btn" onclick="document.getElementById('fileInput').click()">
+          PARCOURIR
+        </button>
+        <input type="file" id="fileInput" accept="video/*">
+      </div>
+
+      <div class="file-meta" id="fileMeta"></div>
+
+      <div class="video-preview-box" id="previewBox">
+        <span class="preview-label">ORIGINAL</span>
+        <video id="videoEl" controls playsinline></video>
+      </div>
+    </div>
+
+    <!-- ── SECTION 2 : STYLE ── -->
+    <div class="section">
+      <div class="section-head">
+        <span class="section-num">02</span>
+        <span class="section-title">Style visuel</span>
+      </div>
+
+      <div class="style-grid">
+        <div class="style-card cinema" id="styleCinema" onclick="pickStyle('cinema')">
+          <div class="style-card-top">
+            <span class="style-emoji">🎥</span>
+            <span class="selected-indicator">✓</span>
+          </div>
+          <div class="style-name">Cinématique</div>
+          <p class="style-desc">Film noir animé. Ombres profondes, palette désaturée, traits épais. Rendu sombre et dramatique façon anime adulte.</p>
+        </div>
+        <div class="style-card cartoon" id="styleCartoon" onclick="pickStyle('cartoon')">
+          <div class="style-card-top">
+            <span class="style-emoji">🎨</span>
+            <span class="selected-indicator">✓</span>
+          </div>
+          <div class="style-name">Cartoon</div>
+          <p class="style-desc">Couleurs vives et expressives. Cel shading net, personnages stylisés, ambiance dynamique et joyeuse.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SECTION 3 : VOIX ── -->
+    <div class="section">
+      <div class="section-head">
+        <span class="section-num">03</span>
+        <span class="section-title">Ton de la voix</span>
+      </div>
+
+      <div class="voice-grid">
+        <div class="voice-card dramatic" id="voiceDramatic" onclick="pickVoice('dramatic')">
+          <span class="voice-icon">⚡</span>
+          <span class="voice-name">Dramatique</span>
+          <span class="voice-sub">intense · épique</span>
+        </div>
+        <div class="voice-card comic" id="voiceComic" onclick="pickVoice('comic')">
+          <span class="voice-icon">🎭</span>
+          <span class="voice-name">Comique</span>
+          <span class="voice-sub">léger · amusant</span>
+        </div>
+        <div class="voice-card romantic" id="voiceRomantic" onclick="pickVoice('romantic')">
+          <span class="voice-icon">🌹</span>
+          <span class="voice-name">Romantique</span>
+          <span class="voice-sub">doux · poétique</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SECTION 4 : ACTION ── -->
+    <div class="section">
+      <div class="section-head">
+        <span class="section-num">04</span>
+        <span class="section-title">Lancer la transformation</span>
+      </div>
+
+      <div class="format-bar">
+        <span class="fmt-chip ratio">📱 9:16</span>
+        <span class="fmt-chip codec">H.264 · AAC</span>
+        <span class="fmt-text">
+          Sortie : 1080 × 1920 px<br>
+          Pipeline : RunwayML → ElevenLabs → FFmpeg
+        </span>
+      </div>
+
+      <button class="transform-btn" id="transformBtn" disabled onclick="startTransform()">
+        ✦ TRANSFORMER EN DESSIN ANIMÉ ✦
+      </button>
+
+      <!-- Pipeline visuel -->
+      <div class="pipeline" id="pipeline">
+        <div class="pipe-step" id="pipe-frame">
+          <div class="pipe-icon">📷</div>
+          <div class="pipe-label">Extraction<br>Frame</div>
+        </div>
+        <div class="pipe-arrow">›</div>
+        <div class="pipe-step" id="pipe-crop">
+          <div class="pipe-icon">✂️</div>
+          <div class="pipe-label">Crop<br>9:16</div>
+        </div>
+        <div class="pipe-arrow">›</div>
+        <div class="pipe-step" id="pipe-runway">
+          <div class="pipe-icon">🤖</div>
+          <div class="pipe-label">RunwayML<br>Gen-3</div>
+        </div>
+        <div class="pipe-arrow">›</div>
+        <div class="pipe-step" id="pipe-voice">
+          <div class="pipe-icon">🎙️</div>
+          <div class="pipe-label">ElevenLabs<br>Voice</div>
+        </div>
+        <div class="pipe-arrow">›</div>
+        <div class="pipe-step" id="pipe-merge">
+          <div class="pipe-icon">🎬</div>
+          <div class="pipe-label">FFmpeg<br>Assemble</div>
+        </div>
+        <div class="pipe-arrow">›</div>
+        <div class="pipe-step" id="pipe-done">
+          <div class="pipe-icon">✅</div>
+          <div class="pipe-label">Vidéo<br>Finale</div>
+        </div>
+      </div>
+
+      <!-- Progression -->
+      <div class="progress-wrap" id="progressWrap">
+        <div class="steps-track" id="stepsTrack">
+          <div class="step-node" data-i="0"></div>
+          <div class="step-node" data-i="1"></div>
+          <div class="step-node" data-i="2"></div>
+          <div class="step-node" data-i="3"></div>
+          <div class="step-node" data-i="4"></div>
+          <div class="step-node" data-i="5"></div>
+          <div class="step-node" data-i="6"></div>
+          <div class="step-node" data-i="7"></div>
+        </div>
+        <div class="progress-info">
+          <span class="progress-msg" id="progressMsg">Initialisation...</span>
+          <span class="progress-pct" id="progressPct">0%</span>
+        </div>
+      </div>
+
+      <!-- Erreur -->
+      <div class="error-box" id="errorBox"></div>
+
+      <!-- Résultat -->
+      <div class="result-box" id="resultBox">
+        <div class="phone-mockup">
+          <div class="phone-notch"></div>
+          <div class="phone-inner" id="resultEmoji">🎨</div>
+        </div>
+        <div class="result-headline">✦ TRANSFORMATION RÉUSSIE ✦</div>
+        <div class="result-detail" id="resultDetail">Votre vidéo est prête</div>
+        <a class="download-btn" id="downloadLink" href="#" download="toonforge_output.mp4">
+          ↓ TÉLÉCHARGER LA VIDÉO
+        </a>
+      </div>
+    </div>
+
+  </div><!-- /card -->
+</div><!-- /wrapper -->
+
+<script>
+/* ── STATE ── */
+let selStyle = null;
+let selVoice = null;
+let selFile  = null;
+
+/* ── CLÉS API ── */
+function onKeyInput(input, dotId) {
+  const val = input.value.trim();
+  const dot = document.getElementById(dotId);
+  input.classList.toggle('valid', val.length > 8);
+  input.classList.toggle('invalid', val.length > 0 && val.length <= 8);
+  dot.className = 'dot ' + (val.length > 8 ? 'active' : '');
+  checkReady();
+}
+
+/* ── FILE DROP ── */
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('video/')) handleFile(f);
+});
+
+function handleFile(file) {
+  selFile = file;
+  dropZone.classList.add('has-file');
+  document.getElementById('dropIcon').textContent = '✅';
+  document.getElementById('dropHeadline').textContent = file.name;
+  document.getElementById('dropSub').textContent =
+    `${(file.size / 1024 / 1024).toFixed(1)} MB · ${file.type.split('/')[1].toUpperCase()}`;
+
+  const url = URL.createObjectURL(file);
+  document.getElementById('videoEl').src = url;
+  document.getElementById('previewBox').classList.add('show');
+  document.getElementById('fileMeta').textContent = `✓ ${file.name}`;
+  document.getElementById('fileMeta').classList.add('show');
+
+  checkReady();
+}
+
+/* ── STYLE / VOIX ── */
+function pickStyle(s) {
+  selStyle = s;
+  document.querySelectorAll('.style-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('styleCinema').classList.toggle('selected', s === 'cinema');
+  document.getElementById('styleCartoon').classList.toggle('selected', s === 'cartoon');
+  checkReady();
+}
+
+function pickVoice(v) {
+  selVoice = v;
+  document.querySelectorAll('.voice-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('voiceDramatic').classList.toggle('selected', v === 'dramatic');
+  document.getElementById('voiceComic').classList.toggle('selected', v === 'comic');
+  document.getElementById('voiceRomantic').classList.toggle('selected', v === 'romantic');
+  checkReady();
+}
+
+/* ── ENABLE BUTTON ── */
+function checkReady() {
+  const rk = document.getElementById('runwayKey').value.trim();
+  const ek = document.getElementById('elevenKey').value.trim();
+  const ok = selFile && selStyle && selVoice && rk.length > 8 && ek.length > 8;
+  document.getElementById('transformBtn').disabled = !ok;
+}
+
+/* ── PIPELINE HIGHLIGHT ── */
+const PIPE_MAP = {
+  frame: 'pipe-frame', crop: 'pipe-crop',
+  runway: 'pipe-runway', runway_done: 'pipe-runway',
+  voice: 'pipe-voice', voice_done: 'pipe-voice',
+  crop2: 'pipe-crop', merge: 'pipe-merge', done: 'pipe-done'
+};
+
+function activatePipe(step) {
+  document.querySelectorAll('.pipe-step').forEach(p => {
+    p.classList.remove('active', 'done');
+  });
+  const id = PIPE_MAP[step];
+  if (id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add(step === 'done' ? 'done' : 'active');
+  }
+}
+
+/* ── PROGRESS NODES ── */
+function setProgress(pct, msg) {
+  const nodes = document.querySelectorAll('.step-node');
+  const total = nodes.length;
+  nodes.forEach((n, i) => {
+    const threshold = ((i + 1) / total) * 100;
+    n.classList.toggle('done',   pct >= threshold);
+    n.classList.toggle('active', pct < threshold && pct >= (i / total) * 100);
+  });
+  document.getElementById('progressMsg').textContent = msg;
+  document.getElementById('progressPct').textContent = Math.round(pct) + '%';
+}
+
+/* ── START TRANSFORM ── */
+async function startTransform() {
+  const runwayKey = document.getElementById('runwayKey').value.trim();
+  const elevenKey = document.getElementById('elevenKey').value.trim();
+
+  if (!selFile || !selStyle || !selVoice || !runwayKey || !elevenKey) return;
+
+  // UI reset
+  document.getElementById('transformBtn').disabled = true;
+  document.getElementById('progressWrap').classList.add('show');
+  document.getElementById('errorBox').classList.remove('show');
+  document.getElementById('resultBox').classList.remove('show');
+
+  // Build FormData
+  const fd = new FormData();
+  fd.append('video',        selFile);
+  fd.append('style',        selStyle);
+  fd.append('voice',        selVoice);
+  fd.append('runwayKey',    runwayKey);
+  fd.append('elevenLabsKey', elevenKey);
+
+  try {
+    // Server-Sent Events via fetch + ReadableStream
+    const response = await fetch('/api/transform', {
+      method: 'POST',
+      body: fd
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error || 'Erreur serveur');
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop(); // keep incomplete line
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const data = JSON.parse(line.slice(6));
+          if (data.isError || data.step === 'error') { showError(data.message); return; }
+
+          if (data.done) {
+            showResult(data.url);
+            return;
+          }
+
+          setProgress(data.pct || 0, data.message || '');
+          activatePipe(data.step);
+        } catch {}
+      }
+    }
+
+  } catch (err) {
+    if (err.message.includes('fetch') || err.message.includes('Failed')) {
+      showError(`Erreur de connexion au serveur.\n\nSi vous êtes en local : assurez-vous que node server.js tourne.`);
+    } else {
+      showError(err.message);
+    }
+  }
+}
+
+function showError(msg) {
+  const box = document.getElementById('errorBox');
+  box.textContent = '⚠ ' + msg;
+  box.classList.add('show');
+  document.getElementById('progressWrap').classList.remove('show');
+  document.getElementById('transformBtn').disabled = false;
+}
+
+function showResult(videoUrl) {
+  setProgress(100, 'Terminé !');
+  activatePipe('done');
+  document.getElementById('dotFfmpeg').className = 'dot active';
+
+  const emojis = { cinema: '🎬', cartoon: '🎨' };
+  document.getElementById('resultEmoji').textContent = emojis[selStyle] || '✨';
+
+  const voiceNames = { dramatic: 'Dramatique ⚡', comic: 'Comique 🎭', romantic: 'Romantique 🌹' };
+  const styleNames = { cinema: 'Cinématique', cartoon: 'Cartoon' };
+
+  document.getElementById('resultDetail').innerHTML =
+    `Style : <strong>${styleNames[selStyle]}</strong> · Voix : <strong>${voiceNames[selVoice]}</strong><br>
+     Format : 1080×1920 px · H.264 · AAC`;
+
+  const link = document.getElementById('downloadLink');
+  link.href = videoUrl;
+  link.download = `toonforge_${selStyle}_${selVoice}.mp4`;
+
+  document.getElementById('resultBox').classList.add('show');
+  document.getElementById('progressWrap').classList.remove('show');
+  document.getElementById('transformBtn').disabled = false;
+  document.getElementById('transformBtn').textContent = '↻ NOUVELLE TRANSFORMATION';
+}
+
+// init FFmpeg dot
+document.getElementById('dotFfmpeg').className = 'dot active';
+</script>
+</body>
+</html>
