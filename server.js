@@ -243,6 +243,9 @@ app.post('/api/transform', upload.single('video'), async (req, res) => {
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
 
+  const keepalive = setInterval(() => { try { res.write(`: ping\n\n`); if (typeof res.flush === "function") res.flush(); } catch { clearInterval(keepalive); } }, 20000);
+  res.on("close", () => clearInterval(keepalive));
+
   const send = (step, pct, message) => {
     try {
       res.write(`data: ${JSON.stringify({ step, pct, message })}\n\n`);
